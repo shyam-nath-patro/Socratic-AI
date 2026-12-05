@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 
 const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 
 function getSecret() {
   if (process.env.STATE_SECRET) {
@@ -13,12 +14,39 @@ function getSecret() {
   return EPHEMERAL_SESSION_SECRET;
 }
 
+function isValidStatePayload(state) {
+  return (
+    state &&
+    typeof state === 'object' &&
+    typeof state.runId === 'string' &&
+    typeof state.turn === 'number' &&
+    state.turn >= 0 &&
+    state.turn <= 3 &&
+    typeof state.hintsUsed === 'number' &&
+    state.hintsUsed >= 0 &&
+    state.hintsUsed <= 2 &&
+    typeof state.clarificationUsed === 'boolean' &&
+    Array.isArray(state.history) &&
+    (state.status === 'active' || state.status === 'completed')
+  );
+}
+
+/**
+ * Signs an authoritative tutoring state snapshot with HMAC-SHA256 and a 2-hour expiration.
+ */
 export function signStateToken(state) {
-  const payload = Buffer.from(JSON.stringify(state), 'utf8').toString('base64url');
+  const envelope = {
+    state,
+    exp: Date.now() + TOKEN_TTL_MS
+  };
+  const payload = Buffer.from(JSON.stringify(envelope), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', getSecret()).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
+/**
+ * Verifies signature, expiration, and schema integrity of a run state token.
+ */
 export function verifyStateToken(token) {
   if (!token || typeof token !== 'string' || !token.includes('.')) {
     return null;
@@ -34,7 +62,11 @@ export function verifyStateToken(token) {
   }
 
   try {
-    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!decoded || typeof decoded.exp !== 'number' || Date.now() > decoded.exp) {
+      return null;
+    }
+    return isValidStatePayload(decoded.state) ? decoded.state : null;
   } catch {
     return null;
   }

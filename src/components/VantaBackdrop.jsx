@@ -1,10 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
 import { prefersReducedMotion } from '../utils/lenisGsap';
-
-if (typeof window !== 'undefined') {
-  window.THREE = THREE;
-}
 
 export default function VantaBackdrop() {
   const containerRef = useRef(null);
@@ -21,6 +16,10 @@ export default function VantaBackdrop() {
 
     async function mountVanta() {
       try {
+        const THREE = await import('three');
+        if (typeof window !== 'undefined') {
+          window.THREE = THREE;
+        }
         const mod = await import('vanta/dist/vanta.net.min');
         const NET = mod.default || mod;
         if (cancelled || !containerRef.current || typeof NET !== 'function') return;

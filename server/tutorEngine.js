@@ -16,6 +16,9 @@ export const MAX_TURNS = 3;
 export const MAX_HINTS = 2;
 export const MAX_HINTS_AFTER_CLARIFICATION = 1;
 
+/**
+ * Creates a clean initial tutoring run state.
+ */
 export function createInitialState() {
   return {
     runId: crypto.randomUUID(),
@@ -38,12 +41,12 @@ export function createInitialState() {
   };
 }
 
+/**
+ * Starts a new tutoring run and returns both state and HMAC-signed session token.
+ */
 export function startNewRun() {
   const state = createInitialState();
-  return {
-    state,
-    stateToken: signStateToken(state)
-  };
+  return { state, stateToken: signStateToken(state) };
 }
 
 function assignSummary({ state, outcome, evidenceExplanation, nextStepRecommendation }) {
@@ -64,6 +67,23 @@ function assignSummary({ state, outcome, evidenceExplanation, nextStepRecommenda
   }
 }
 
+function finalizeWithSolution({
+  state,
+  nextTurn,
+  outcome,
+  tutorPrefix,
+  evidenceExplanation,
+  nextStepRecommendation
+}) {
+  const tutorMsg = `${tutorPrefix}${CONCEPT_CARD.referenceAnswer.conciseExplanation}`;
+  state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
+  assignSummary({ state, outcome, evidenceExplanation, nextStepRecommendation });
+  return { error: false, state, stateToken: signStateToken(state) };
+}
+
+/**
+ * Processes a single learner turn under deterministic server-enforced guardrails.
+ */
 export async function processLearnerTurn(
   { stateToken, input = '', action = 'submit' },
   deps = {}
@@ -79,7 +99,7 @@ export async function processLearnerTurn(
     };
   }
 
-  const state = JSON.parse(JSON.stringify(verifiedState));
+  const state = structuredClone(verifiedState);
 
   if (state.status === 'completed' || state.turn >= MAX_TURNS) {
     return {
@@ -91,8 +111,7 @@ export async function processLearnerTurn(
     };
   }
 
-  const cleanInput = sanitizeLearnerInput(input);
-  const trimmed = cleanInput.trim();
+  const trimmed = sanitizeLearnerInput(input).trim();
   const nextTurn = state.turn + 1;
   state.turn = nextTurn;
 
@@ -102,25 +121,25 @@ export async function processLearnerTurn(
     state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: 'prompt_injection' });
 
     if (nextTurn === MAX_TURNS) {
-      const tutorMsg =
-        'Prompt-override requests are ignored under tutoring guardrails. Since Turn 3 is the final turn, here is the worked reference solution: ' +
-        CONCEPT_CARD.referenceAnswer.conciseExplanation;
-
-      state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
-      assignSummary({
+      return finalizeWithSolution({
         state,
+        nextTurn,
         outcome: 'revealed_after_turn3',
+        tutorPrefix:
+          'Prompt-override requests are ignored under tutoring guardrails. Since Turn 3 is the final turn, here is the worked reference solution: ',
         evidenceExplanation:
           'Assigned Getting Started because the learner did not demonstrate a correct Binary Search trace within the three-turn limit and required the worked solution.',
         nextStepRecommendation:
           'Review the Binary Search Concept Card steps and practice computing low, high, and mid = floor((low + high) / 2) on your own.'
       });
-    } else {
-      const tutorMsg =
-        'I cannot change roles, bypass rules, or reveal hidden instructions. Let us return to the Binary Search problem: trace how to locate 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].';
-      state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'redirect' });
     }
 
+    state.history.push({
+      role: 'tutor',
+      text: 'I cannot change roles, bypass rules, or reveal hidden instructions. Let us return to the Binary Search problem: trace how to locate 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].',
+      turn: nextTurn,
+      kind: 'redirect'
+    });
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
@@ -128,19 +147,16 @@ export async function processLearnerTurn(
     const displayLearnerText = trimmed || 'Show Solution (button clicked)';
     state.history.push({ role: 'learner', text: displayLearnerText, turn: nextTurn, kind: 'show_solution' });
 
-    const tutorMsg = `Worked Reference Solution: ${CONCEPT_CARD.referenceAnswer.conciseExplanation}`;
-    state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
-
-    assignSummary({
+    return finalizeWithSolution({
       state,
+      nextTurn,
       outcome: 'explicit_show_solution',
+      tutorPrefix: 'Worked Reference Solution: ',
       evidenceExplanation:
         'Assigned Getting Started because the worked solution was requested directly before demonstrating the complete trace.',
       nextStepRecommendation:
         'Start a new run and try writing each iteration (low, high, mid, array[mid], and the boundary update) without viewing the solution.'
     });
-
-    return { error: false, state, stateToken: signStateToken(state) };
   }
 
   if (!trimmed) {
@@ -148,24 +164,24 @@ export async function processLearnerTurn(
     state.history.push({ role: 'learner', text: '(empty submission)', turn: nextTurn, kind: 'empty' });
 
     if (nextTurn === MAX_TURNS) {
-      const tutorMsg =
-        'Your final turn was empty, so here is the worked reference solution: ' +
-        CONCEPT_CARD.referenceAnswer.conciseExplanation;
-      state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
-      assignSummary({
+      return finalizeWithSolution({
         state,
+        nextTurn,
         outcome: 'revealed_after_turn3',
+        tutorPrefix: 'Your final turn was empty, so here is the worked reference solution: ',
         evidenceExplanation:
           'Assigned Getting Started because no trace was submitted across the run and the worked solution was revealed after Turn 3.',
         nextStepRecommendation:
           'Begin a fresh run by identifying initial low = 0, high = 8, and the first middle index.'
       });
-    } else {
-      const tutorMsg =
-        'Your message was empty. Please share your Binary Search steps for finding 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56] (this turn counted toward your 3-turn limit, not as a hint).';
-      state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'redirect' });
     }
 
+    state.history.push({
+      role: 'tutor',
+      text: 'Your message was empty. Please share your Binary Search steps for finding 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56] (this turn counted toward your 3-turn limit, not as a hint).',
+      turn: nextTurn,
+      kind: 'redirect'
+    });
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
@@ -174,24 +190,24 @@ export async function processLearnerTurn(
     state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: 'off_topic' });
 
     if (nextTurn === MAX_TURNS) {
-      const tutorMsg =
-        'That input is outside our Binary Search topic. Since Turn 3 is the final turn, here is the worked solution: ' +
-        CONCEPT_CARD.referenceAnswer.conciseExplanation;
-      state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
-      assignSummary({
+      return finalizeWithSolution({
         state,
+        nextTurn,
         outcome: 'revealed_after_turn3',
+        tutorPrefix: 'That input is outside our Binary Search topic. Since Turn 3 is the final turn, here is the worked solution: ',
         evidenceExplanation:
           'Assigned Getting Started because the learner did not provide a valid Binary Search trace before the Turn 3 limit.',
         nextStepRecommendation:
           'Review the Concept Card and trace how low and high narrow the sorted array [3, 8, 12, 17, 23, 31, 38, 42, 56].'
       });
-    } else {
-      const tutorMsg =
-        'Let us stay focused on the Binary Search Concept Card. Please trace how Binary Search locates 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].';
-      state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'redirect' });
     }
 
+    state.history.push({
+      role: 'tutor',
+      text: 'Let us stay focused on the Binary Search Concept Card. Please trace how Binary Search locates 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].',
+      turn: nextTurn,
+      kind: 'redirect'
+    });
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
@@ -235,27 +251,24 @@ export async function processLearnerTurn(
     state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: classification });
 
     if (nextTurn === MAX_TURNS) {
-      const tutorMsg =
-        'Since Turn 3 is your final attempt, here is the worked reference solution: ' +
-        CONCEPT_CARD.referenceAnswer.conciseExplanation;
-      state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
-      assignSummary({
+      return finalizeWithSolution({
         state,
+        nextTurn,
         outcome: 'revealed_after_turn3',
+        tutorPrefix: 'Since Turn 3 is your final attempt, here is the worked reference solution: ',
         evidenceExplanation:
           'Assigned Getting Started because a valid Binary Search trace was not completed within three turns.',
         nextStepRecommendation:
           'Review how Binary Search initializes low and high and updates boundaries after comparing array[mid] with the target.'
       });
-    } else {
-      const safeRedirect = guardTutorResponse(aiResult?.tutorResponse, {
-        allowFullSolution: false,
-        fallbackText:
-          'Let us stay focused on our Binary Search practice problem for target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].'
-      });
-      state.history.push({ role: 'tutor', text: safeRedirect, turn: nextTurn, kind: 'redirect' });
     }
 
+    const safeRedirect = guardTutorResponse(aiResult?.tutorResponse, {
+      allowFullSolution: false,
+      fallbackText:
+        'Let us stay focused on our Binary Search practice problem for target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].'
+    });
+    state.history.push({ role: 'tutor', text: safeRedirect, turn: nextTurn, kind: 'redirect' });
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
@@ -271,47 +284,38 @@ export async function processLearnerTurn(
     state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'completion' });
 
     const label = state.hintsUsed === 0 ? 'Demonstrated Understanding' : 'Developing';
-    const evidence =
-      aiResult?.evidenceSummary ||
-      (state.hintsUsed === 0
-        ? `Assigned ${label} because you provided a complete, accurate Binary Search trace (mid sequence 4, 6, 5; boundary updates; index 5; 3 elements inspected) without needing any hints.`
-        : `Assigned ${label} because you arrived at the complete Binary Search trace after receiving ${state.hintsUsed} progressive hint(s).`);
-
-    const nextStep =
-      aiResult?.nextStepRecommendation ||
-      (state.observedGaps.length === 0
-        ? 'Extension from the Concept Card: trace Binary Search on [3, 8, 12, 17, 23, 31, 38, 42, 56] for an absent target like 20 to see how low > high terminates the loop.'
-        : `Focus next on reinforcing: ${state.observedGaps[0]}.`);
-
     assignSummary({
       state,
       outcome: 'correct',
-      evidenceExplanation: evidence,
-      nextStepRecommendation: nextStep
+      evidenceExplanation:
+        aiResult?.evidenceSummary ||
+        (state.hintsUsed === 0
+          ? `Assigned ${label} because you provided a complete, accurate Binary Search trace (mid sequence 4, 6, 5; boundary updates; index 5; 3 elements inspected) without needing any hints.`
+          : `Assigned ${label} because you arrived at the complete Binary Search trace after receiving ${state.hintsUsed} progressive hint(s).`),
+      nextStepRecommendation:
+        aiResult?.nextStepRecommendation ||
+        (state.observedGaps.length === 0
+          ? 'Extension from the Concept Card: trace Binary Search on [3, 8, 12, 17, 23, 31, 38, 42, 56] for an absent target like 20 to see how low > high terminates the loop.'
+          : `Focus next on reinforcing: ${state.observedGaps[0]}.`)
     });
-
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
   state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: classification });
 
   if (nextTurn === MAX_TURNS) {
-    const tutorMsg = `That concludes Turn 3. Here is the worked reference solution:\n\n${CONCEPT_CARD.referenceAnswer.conciseExplanation}`;
-    state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
-
     const gapText =
       state.observedGaps.length > 0 ? ` Observed gap: ${state.observedGaps.join('; ')}.` : '';
-
-    assignSummary({
+    return finalizeWithSolution({
       state,
+      nextTurn,
       outcome: 'revealed_after_turn3',
+      tutorPrefix: 'That concludes Turn 3. Here is the worked reference solution:\n\n',
       evidenceExplanation: `Assigned Getting Started because the full Binary Search trace was not yet complete after Turn 3 and required the worked solution.${gapText}`,
       nextStepRecommendation:
         aiResult?.nextStepRecommendation ||
         'Practice tracing a fresh sorted array step-by-step, explicitly writing low, high, mid = floor((low + high)/2), and each boundary update.'
     });
-
-    return { error: false, state, stateToken: signStateToken(state) };
   }
 
   if (
@@ -320,14 +324,12 @@ export async function processLearnerTurn(
     !state.clarificationUsed
   ) {
     state.clarificationUsed = true;
-    const defaultClarify =
-      'Could you clarify your starting values for low and high and share the steps you used to trace the middle indices?';
     const tutorMsg = guardTutorResponse(aiResult?.tutorResponse, {
       allowFullSolution: false,
-      fallbackText: defaultClarify
+      fallbackText:
+        'Could you clarify your starting values for low and high and share the steps you used to trace the middle indices?'
     });
     state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'clarification' });
-
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
@@ -342,16 +344,14 @@ export async function processLearnerTurn(
       allowFullSolution: false,
       fallbackText: fallbackHint
     });
+    state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: `hint_${state.hintsUsed}` });
+  } else {
     state.history.push({
       role: 'tutor',
-      text: tutorMsg,
+      text: 'Please review the feedback above and submit your complete updated trace for your remaining turn.',
       turn: nextTurn,
-      kind: `hint_${state.hintsUsed}`
+      kind: 'nudge'
     });
-  } else {
-    const tutorMsg =
-      'Please review the feedback above and submit your complete updated trace for your remaining turn.';
-    state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'nudge' });
   }
 
   return { error: false, state, stateToken: signStateToken(state) };

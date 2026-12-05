@@ -22,7 +22,7 @@ export default function Navbar({
         <button
           type="button"
           onClick={() => onNavigate('home')}
-          className="flex items-center gap-2.5 text-left focus:outline-none"
+          className="flex items-center gap-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF]"
         >
           <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#00F0FF]/40 bg-[#0E141F] font-mono text-sm font-bold text-[#00F0FF] cyan-glow">
             [m]
@@ -44,14 +44,15 @@ export default function Navbar({
               <button
                 key={id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate(id)}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 sm:text-sm ${
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] sm:px-3 sm:text-sm ${
                   active
                     ? 'border border-[#00F0FF]/50 bg-[#00F0FF]/12 text-[#00F0FF]'
                     : 'text-[#9AA8C4] hover:bg-[#141C2B] hover:text-[#F5F8FF]'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{label}</span>
               </button>
             );
@@ -62,18 +63,19 @@ export default function Navbar({
           <button
             type="button"
             onClick={onOpenConceptModal}
-            className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-[#0E141F] px-2.5 py-1.5 text-xs font-medium text-[#9AA8C4] transition hover:border-[#00F0FF]/40 hover:text-[#F5F8FF] md:flex"
+            className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-[#0E141F] px-2.5 py-1.5 text-xs font-medium text-[#9AA8C4] transition hover:border-[#00F0FF]/40 hover:text-[#F5F8FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] md:flex"
           >
-            <BookOpen className="h-3.5 w-3.5 text-[#00F0FF]" />
+            <BookOpen className="h-3.5 w-3.5 text-[#00F0FF]" aria-hidden="true" />
             <span>Concept Card</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenJudgeDrawer}
-            className="flex items-center gap-1.5 rounded-lg border border-[#FFB000]/35 bg-[#FFB000]/10 px-2.5 py-1.5 text-xs font-medium text-[#FFB000] transition hover:bg-[#FFB000]/20"
+            aria-label="Open Guardrail Inspector"
+            className="flex items-center gap-1.5 rounded-lg border border-[#FFB000]/35 bg-[#FFB000]/10 px-2.5 py-1.5 text-xs font-medium text-[#FFB000] transition hover:bg-[#FFB000]/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFB000]"
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Guardrails</span>
             <span className="font-mono text-[11px]">
               {runState ? `${runState.turn}/3` : '0/3'}
@@ -83,9 +85,9 @@ export default function Navbar({
           <button
             type="button"
             onClick={onStartNewRun}
-            className="flex items-center gap-1.5 rounded-lg border border-[#00F0FF]/50 bg-[#00F0FF]/15 px-3 py-1.5 text-xs font-semibold text-[#00F0FF] transition hover:bg-[#00F0FF]/25"
+            className="flex items-center gap-1.5 rounded-lg border border-[#00F0FF]/50 bg-[#00F0FF]/15 px-3 py-1.5 text-xs font-semibold text-[#00F0FF] transition hover:bg-[#00F0FF]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF]"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Start New Run</span>
           </button>
         </div>

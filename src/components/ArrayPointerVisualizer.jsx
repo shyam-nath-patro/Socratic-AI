@@ -1,8 +1,7 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { PRACTICE_ARRAY } from '../utils/constants';
 
-const ARRAY = [3, 8, 12, 17, 23, 31, 38, 42, 56];
-
-export default function ArrayPointerVisualizer({ visualTrace }) {
+function ArrayPointerVisualizer({ visualTrace }) {
   const low = typeof visualTrace?.low === 'number' ? visualTrace.low : 0;
   const high = typeof visualTrace?.high === 'number' ? visualTrace.high : 8;
   const mid = typeof visualTrace?.mid === 'number' ? visualTrace.mid : null;
@@ -26,16 +25,16 @@ export default function ArrayPointerVisualizer({ visualTrace }) {
         </div>
         <div className="flex items-center gap-3 font-mono text-[11px] text-[#9AA8C4]">
           <span className="flex items-center gap-1">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#00F0FF]" /> Active / Mid
+            <span className="inline-block h-2 w-2 rounded-full bg-[#00F0FF]" aria-hidden="true" /> Active / Mid
           </span>
           <span className="flex items-center gap-1">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#FFB000]" /> Eliminated
+            <span className="inline-block h-2 w-2 rounded-full bg-[#FFB000]" aria-hidden="true" /> Eliminated
           </span>
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-9">
-        {ARRAY.map((val, idx) => {
+        {PRACTICE_ARRAY.map((val, idx) => {
           const inRange = idx >= low && idx <= high;
           const isMid = mid === idx;
           return (
@@ -63,3 +62,5 @@ export default function ArrayPointerVisualizer({ visualTrace }) {
     </div>
   );
 }
+
+export default memo(ArrayPointerVisualizer);

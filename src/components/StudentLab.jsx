@@ -70,12 +70,17 @@ export default function StudentLab() {
   }, []);
 
   return (
-    <section ref={labRef} id="student-lab" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+    <section
+      ref={labRef}
+      id="student-lab"
+      aria-labelledby="student-lab-heading"
+      className="mx-auto max-w-6xl px-4 py-14 sm:px-6"
+    >
       <div className="mb-8">
         <span className="font-mono text-xs uppercase tracking-[0.22em] text-[#FFB000]">
           Student Discovery &amp; Practice Lab
         </span>
-        <h2 className="mt-1 font-display text-3xl font-bold text-[#F5F8FF]">
+        <h2 id="student-lab-heading" className="mt-1 font-display text-3xl font-bold text-[#F5F8FF]">
           Spot Classic Binary Search Misconceptions
         </h2>
         <p className="mt-2 max-w-2xl text-sm text-[#9AA8C4]">
@@ -97,7 +102,7 @@ export default function StudentLab() {
               className="lab-wave-card p-6"
             >
               <div className="flex items-center gap-2 font-mono text-xs text-[#00F0FF]">
-                <HelpCircle className="h-4 w-4 text-[#FFB000]" />
+                <HelpCircle className="h-4 w-4 text-[#FFB000]" aria-hidden="true" />
                 <span>{trap.title}</span>
               </div>
               <p className="mt-2.5 text-sm font-medium text-[#F5F8FF]">{trap.question}</p>
@@ -109,8 +114,9 @@ export default function StudentLab() {
                     <button
                       key={opt}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setAnswers((prev) => ({ ...prev, [trap.id]: idx }))}
-                      className={`w-full rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition ${
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] ${
                         selected
                           ? idx === trap.correctIndex
                             ? 'border-[#00F0FF] bg-[#00F0FF]/15 text-[#00F0FF]'
@@ -126,6 +132,8 @@ export default function StudentLab() {
 
               {isAnswered && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-4 flex items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed ${
                     isRight
                       ? 'border-[#00F0FF]/40 bg-[#00F0FF]/10 text-[#F5F8FF]'
@@ -133,9 +141,9 @@ export default function StudentLab() {
                   }`}
                 >
                   {isRight ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00F0FF]" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00F0FF]" aria-hidden="true" />
                   ) : (
-                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FFB000]" />
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FFB000]" aria-hidden="true" />
                   )}
                   <span>{trap.explanation}</span>
                 </div>

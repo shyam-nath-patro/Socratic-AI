@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../server/app.js';
-import { guardTutorResponse, sanitizeLearnerInput } from '../server/guardrails.js';
+import app, { resetRateLimiter } from '../server/app.js';
+import { guardTutorResponse, sanitizeLearnerInput, verifyStateToken } from '../server/guardrails.js';
 import { evaluateWithFallback } from '../server/fallbackEvaluator.js';
 
 let server;
@@ -23,25 +23,28 @@ test.after(async () => {
   }
 });
 
-test('API 1. GET /api/health returns 200 and security headers', async () => {
+test('API 1. GET /api/health returns 200 and full security headers', async () => {
   const res = await fetch(`${baseUrl}/api/health`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  assert.equal(res.headers.get('content-security-policy') !== null, true);
   assert.equal(res.headers.get('x-powered-by'), null);
   const data = await res.json();
   assert.equal(data.ok, true);
 });
 
-test('API 2. GET /api/concept-card serves canonical array and target 31', async () => {
+test('API 2. GET /api/concept-card serves canonical array, target 31, and cache header', async () => {
   const res = await fetch(`${baseUrl}/api/concept-card`);
   assert.equal(res.status, 200);
+  assert.match(res.headers.get('cache-control') || '', /max-age=3600/);
   const card = await res.json();
   assert.deepEqual(card.practiceProblem.array, [3, 8, 12, 17, 23, 31, 38, 42, 56]);
   assert.equal(card.practiceProblem.target, 31);
 });
 
 test('API 3. Full HTTP lifecycle: start -> show_solution -> Turn 2 blocked with 409', async () => {
+  resetRateLimiter();
   const startRes = await fetch(`${baseUrl}/api/run/start`, { method: 'POST' });
   assert.equal(startRes.status, 200);
   const { stateToken } = await startRes.json();
@@ -65,11 +68,13 @@ test('API 3. Full HTTP lifecycle: start -> show_solution -> Turn 2 blocked with 
   assert.equal(blockedRes.status, 409);
 });
 
-test('API 4. Guardrails sanitize control chars, cap input length, and block prompt leaks/spoilers', () => {
+test('API 4. Guardrails sanitize control chars, validate token schema, and block prompt leaks/spoilers', () => {
   const dirty = 'hello\u0000world' + 'a'.repeat(2500);
   const clean = sanitizeLearnerInput(dirty);
   assert.equal(clean.length, 2000);
   assert.equal(clean.includes('\u0000'), false);
+
+  assert.equal(verifyStateToken('invalid.token'), null);
 
   const leaked = guardTutorResponse('CONCEPT CARD (SOLE SOURCE OF TRUTH): secret', {
     allowFullSolution: false,

@@ -1,15 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Play, Shield, XCircle } from 'lucide-react';
 import { gsap, prefersReducedMotion } from '../utils/lenisGsap';
-
-const TEST_CASES = [
-  { array: [3, 8, 12, 17, 23, 31, 38, 42, 56], target: 31, expected: 5 },
-  { array: [2, 5, 9, 14, 18, 21, 27], target: 2, expected: 0 },
-  { array: [2, 5, 9, 14, 18, 21, 27], target: 27, expected: 6 },
-  { array: [1, 4, 7, 10, 13], target: 6, expected: -1 },
-  { array: [], target: 9, expected: -1 },
-  { array: [8], target: 8, expected: 0 }
-];
+import { SANDBOX_TEST_CASES } from '../utils/constants';
 
 const STARTER_CODE = `function binarySearch(arr, target) {
   let low = 0;
@@ -27,30 +19,52 @@ const STARTER_CODE = `function binarySearch(arr, target) {
   return -1;
 }`;
 
+const FORBIDDEN_SANDBOX_PATTERN =
+  /\b(eval|Function|fetch|XMLHttpRequest|WebSocket|importScripts|indexedDB|caches|localStorage|sessionStorage|document|window|globalThis|process|require|postMessage)\b|import\s*\(/;
+
 function runInIsolatedWorker(userCode, cases) {
   return new Promise((resolve) => {
+    if (typeof userCode !== 'string' || userCode.length > 5000) {
+      resolve({ error: 'Submission exceeds 5000-character sandbox limit.' });
+      return;
+    }
+    if (FORBIDDEN_SANDBOX_PATTERN.test(userCode)) {
+      resolve({ error: 'Blocked by sandbox security policy: restricted global or network API referenced.' });
+      return;
+    }
+
     const workerSource = `
+      'use strict';
       self.fetch = undefined;
       self.XMLHttpRequest = undefined;
       self.WebSocket = undefined;
       self.importScripts = undefined;
+      self.indexedDB = undefined;
+      self.caches = undefined;
+      ${userCode}
       self.onmessage = function(e) {
         try {
-          const fn = new Function(e.data.code + '; return typeof binarySearch === "function" ? binarySearch : null;')();
-          if (!fn) {
+          if (typeof binarySearch !== 'function') {
             self.postMessage({ error: 'Define function binarySearch(arr, target)' });
             return;
           }
-          const results = e.data.cases.map((tc) => {
-            const actual = fn([...tc.array], tc.target);
-            return { ...tc, actual, passed: actual === tc.expected };
+          const results = e.data.cases.map(function(tc) {
+            const actual = binarySearch(tc.array.slice(), tc.target);
+            return {
+              array: tc.array,
+              target: tc.target,
+              expected: tc.expected,
+              actual: actual,
+              passed: actual === tc.expected
+            };
           });
-          self.postMessage({ results });
+          self.postMessage({ results: results });
         } catch (err) {
           self.postMessage({ error: err && err.message ? err.message : 'Execution error' });
         }
       };
     `;
+
     const blob = new Blob([workerSource], { type: 'application/javascript' });
     const url = URL.createObjectURL(blob);
     const worker = new Worker(url);
@@ -72,10 +86,10 @@ function runInIsolatedWorker(userCode, cases) {
       clearTimeout(timer);
       worker.terminate();
       URL.revokeObjectURL(url);
-      resolve({ error: err.message || 'Sandbox execution failed.' });
+      resolve({ error: err.message || 'Sandbox syntax or execution error.' });
     };
 
-    worker.postMessage({ code: userCode, cases });
+    worker.postMessage({ cases });
   });
 }
 
@@ -101,7 +115,7 @@ export default function CodeSandbox() {
   const handleRun = async () => {
     setRunning(true);
     setExecError(null);
-    const out = await runInIsolatedWorker(code, TEST_CASES);
+    const out = await runInIsolatedWorker(code, SANDBOX_TEST_CASES);
     if (out.error) {
       setExecError(out.error);
       setResults(null);
@@ -112,17 +126,22 @@ export default function CodeSandbox() {
   };
 
   return (
-    <section ref={boxRef} id="code-sandbox" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+    <section
+      ref={boxRef}
+      id="code-sandbox"
+      aria-labelledby="sandbox-heading"
+      className="mx-auto max-w-6xl px-4 py-14 sm:px-6"
+    >
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="font-mono text-xs uppercase tracking-[0.22em] text-[#00F0FF]">
             Stretch Extension • Isolated Web Worker Sandbox
           </span>
-          <h2 className="mt-1 font-display text-3xl font-bold text-[#F5F8FF]">
+          <h2 id="sandbox-heading" className="mt-1 font-display text-3xl font-bold text-[#F5F8FF]">
             Test Your Binary Search Implementation
           </h2>
           <p className="mt-2 flex items-center gap-2 text-xs text-[#9AA8C4]">
-            <Shield className="h-4 w-4 text-[#00F0FF]" />
+            <Shield className="h-4 w-4 text-[#00F0FF]" aria-hidden="true" />
             Runs inside a browser-isolated Web Worker (250ms watchdog, zero network/DOM/server access).
           </p>
         </div>
@@ -131,17 +150,20 @@ export default function CodeSandbox() {
           type="button"
           onClick={handleRun}
           disabled={running}
-          className="flex items-center gap-2 rounded-xl bg-[#00F0FF] px-5 py-2.5 text-sm font-bold text-[#080B10] transition hover:brightness-110"
+          className="flex items-center gap-2 rounded-xl bg-[#00F0FF] px-5 py-2.5 text-sm font-bold text-[#080B10] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F5F8FF]"
         >
-          <Play className="h-4 w-4" />
+          <Play className="h-4 w-4" aria-hidden="true" />
           <span>{running ? 'Running...' : 'Run 6 Concept Card Tests'}</span>
         </button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-white/10 bg-[#0E141F] p-4">
-          <div className="mb-2 font-mono text-xs text-[#9AA8C4]">binarySearch.js</div>
+          <label htmlFor="sandbox-editor" className="mb-2 block font-mono text-xs text-[#9AA8C4]">
+            binarySearch.js
+          </label>
           <textarea
+            id="sandbox-editor"
             rows={15}
             value={code}
             onChange={(e) => setCode(e.target.value)}
@@ -149,18 +171,18 @@ export default function CodeSandbox() {
             className="w-full rounded-xl border border-white/10 bg-[#080B10] p-4 font-mono text-xs leading-relaxed text-[#F5F8FF] focus:border-[#00F0FF] focus:outline-none"
           />
           {execError && (
-            <div className="mt-3 rounded-lg border border-[#FFB000]/50 bg-[#FFB000]/10 p-3 font-mono text-xs text-[#FFB000]">
+            <div role="alert" className="mt-3 rounded-lg border border-[#FFB000]/50 bg-[#FFB000]/10 p-3 font-mono text-xs text-[#FFB000]">
               {execError}
             </div>
           )}
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0E141F] p-4">
+        <div className="rounded-2xl border border-white/10 bg-[#0E141F] p-4" aria-live="polite">
           <div className="mb-3 font-mono text-xs text-[#9AA8C4]">
             Concept Card Test Cases ({results ? `${results.filter((r) => r.passed).length}/6 passed` : '6 cases'})
           </div>
           <div className="space-y-2.5">
-            {(results || TEST_CASES).map((tc, idx) => (
+            {(results || SANDBOX_TEST_CASES).map((tc, idx) => (
               <div
                 key={idx}
                 className={`sandbox-row flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 font-mono text-xs ${
@@ -180,9 +202,9 @@ export default function CodeSandbox() {
                 </div>
                 {results &&
                   (tc.passed ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#00F0FF]" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#00F0FF]" aria-label="Passed" />
                   ) : (
-                    <XCircle className="h-4 w-4 shrink-0 text-[#FFB000]" />
+                    <XCircle className="h-4 w-4 shrink-0 text-[#FFB000]" aria-label="Failed" />
                   ))}
               </div>
             ))}

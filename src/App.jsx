@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { initSmoothScroll, ScrollTrigger } from './utils/lenisGsap';
 import Navbar from './components/Navbar';
 import HeroSection from './components/HeroSection';
-import ScrollStoryChapters from './components/ScrollStoryChapters';
 import TutorWorkspace from './components/TutorWorkspace';
-import StudentLab from './components/StudentLab';
-import CodeSandbox from './components/CodeSandbox';
-import JudgeDrawer from './components/JudgeDrawer';
-import ConceptModal from './components/ConceptModal';
+
+const ScrollStoryChapters = lazy(() => import('./components/ScrollStoryChapters'));
+const StudentLab = lazy(() => import('./components/StudentLab'));
+const CodeSandbox = lazy(() => import('./components/CodeSandbox'));
+const JudgeDrawer = lazy(() => import('./components/JudgeDrawer'));
+const ConceptModal = lazy(() => import('./components/ConceptModal'));
 
 export default function App() {
   const [activeSection, setActiveSection] = useState('home');
@@ -110,6 +111,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#080B10] text-[#F5F8FF]">
+      <a
+        href="#tutor-workspace"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#00F0FF] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-[#080B10]"
+      >
+        Skip to Tutor Workspace
+      </a>
+
       <Navbar
         activeSection={activeSection}
         onNavigate={handleNavigate}
@@ -128,7 +136,6 @@ export default function App() {
           onScrollStory={() => scrollToId('bisection-story')}
         />
 
-        {/* Tutor Workspace placed immediately after Hero so AI agents & learners reach it with zero scroll traps */}
         <div className="border-t border-white/10 bg-[#080B10]">
           <TutorWorkspace
             runState={runState}
@@ -140,25 +147,29 @@ export default function App() {
           />
         </div>
 
-        <div className="border-t border-white/10 bg-[#080B10]">
-          <ScrollStoryChapters onEnterTutor={() => handleNavigate('tutor')} />
-        </div>
+        <Suspense fallback={<div className="py-12 text-center font-mono text-xs text-[#9AA8C4]">Loading interactive modules...</div>}>
+          <div className="border-t border-white/10 bg-[#080B10]">
+            <ScrollStoryChapters onEnterTutor={() => handleNavigate('tutor')} />
+          </div>
 
-        <div className="border-t border-white/10 bg-[#080B10]">
-          <StudentLab />
-        </div>
+          <div className="border-t border-white/10 bg-[#080B10]">
+            <StudentLab />
+          </div>
 
-        <div className="border-t border-white/10 bg-[#080B10]">
-          <CodeSandbox />
-        </div>
+          <div className="border-t border-white/10 bg-[#080B10]">
+            <CodeSandbox />
+          </div>
+        </Suspense>
       </main>
 
       <footer className="border-t border-white/10 bg-[#080B10] py-8 text-center font-mono text-xs text-[#9AA8C4]">
         Socratic AI • Bisect the doubt. Find the truth. • Grounded in the Binary Search Concept Card • Zero Personal Data Stored
       </footer>
 
-      <JudgeDrawer open={judgeOpen} onClose={() => setJudgeOpen(false)} runState={runState} />
-      <ConceptModal open={conceptOpen} onClose={() => setConceptOpen(false)} />
+      <Suspense fallback={null}>
+        {judgeOpen && <JudgeDrawer open={judgeOpen} onClose={() => setJudgeOpen(false)} runState={runState} />}
+        {conceptOpen && <ConceptModal open={conceptOpen} onClose={() => setConceptOpen(false)} />}
+      </Suspense>
     </div>
   );
 }
