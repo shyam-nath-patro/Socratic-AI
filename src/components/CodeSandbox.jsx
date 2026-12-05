@@ -35,12 +35,13 @@ function runInIsolatedWorker(userCode, cases) {
 
     const workerSource = `
       'use strict';
-      self.fetch = undefined;
-      self.XMLHttpRequest = undefined;
-      self.WebSocket = undefined;
-      self.importScripts = undefined;
-      self.indexedDB = undefined;
-      self.caches = undefined;
+      ['fetch', 'XMLHttpRequest', 'WebSocket', 'importScripts', 'indexedDB', 'caches'].forEach(function(api) {
+        try {
+          Object.defineProperty(self, api, { value: undefined, configurable: false });
+        } catch (e) {
+          try { self[api] = undefined; } catch (e2) {}
+        }
+      });
       ${userCode}
       self.onmessage = function(e) {
         try {
