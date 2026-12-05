@@ -25,6 +25,9 @@ export function resetRateLimiter() {
 
 function rateLimitApi(req, res, next) {
   const now = Date.now();
+  if (ipBuckets.size > 1000) {
+    ipBuckets.clear();
+  }
   const key = req.ip || 'unknown';
   const entry = ipBuckets.get(key);
   if (!entry || now > entry.resetAt) {
@@ -75,7 +78,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     aiConfigured,
     provider: process.env.GEMINI_API_KEY
-      ? `Gemini (${process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'})`
+      ? `Gemini (${process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite'})`
       : process.env.OPENAI_API_KEY
         ? `OpenAI-Compatible (${process.env.OPENAI_MODEL || 'gpt-4o-mini'})`
         : 'Fallback-Only (No API Key Configured)'

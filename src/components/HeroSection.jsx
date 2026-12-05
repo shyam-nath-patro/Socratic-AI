@@ -1,12 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { ArrowDown, ArrowRight, Sparkles } from 'lucide-react';
 import { gsap } from '../utils/lenisGsap';
+import { PRACTICE_ARRAY, PRACTICE_TARGET } from '../utils/constants';
 import { DecryptedText, Magnet, SplitText } from './ReactBits';
 import VantaBackdrop from './VantaBackdrop';
 
-const PREVIEW_ARRAY = [3, 8, 12, 17, 23, 31, 38, 42, 56];
-
-export default function HeroSection({ onEnterTutor, onScrollStory }) {
+function HeroSection({ onEnterTutor, onScrollStory }) {
   const heroRef = useRef(null);
 
   useEffect(() => {
@@ -44,24 +43,22 @@ export default function HeroSection({ onEnterTutor, onScrollStory }) {
     <section
       ref={heroRef}
       id="hero-section"
-      className="relative flex min-h-[90vh] flex-col justify-center overflow-hidden bg-[#080B10] px-4 pb-24 pt-16 sm:px-6"
+      className="relative flex min-h-[78vh] flex-col justify-center overflow-hidden bg-[#080B10] px-4 pb-16 pt-12 sm:px-6"
     >
       <VantaBackdrop />
 
-      {/* Initial Load Center Bisection Line */}
       <div
         className="hero-bisect-line pointer-events-none absolute left-0 right-0 top-1/2 z-20 h-[2px] origin-center bg-gradient-to-r from-transparent via-[#00F0FF] to-transparent"
         aria-hidden="true"
       />
 
-      {/* Open-Canvas Hero Content (Zero boxed cards/modals in hero) */}
       <div className="hero-parallax-content relative z-10 mx-auto w-full max-w-6xl">
         <div className="hero-fade-up mb-5 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.22em] text-[#00F0FF]">
-          <Sparkles className="h-3.5 w-3.5 text-[#FFB000]" />
+          <Sparkles className="h-3.5 w-3.5 text-[#FFB000]" aria-hidden="true" />
           <DecryptedText text="Socratic AI • Binary Search Companion • Zero Spoilers" />
         </div>
 
-        <h1 className="max-w-4xl font-display text-4xl font-bold tracking-tight text-[#F5F8FF] sm:text-5xl lg:text-6xl xl:text-7xl">
+        <h1 className="max-w-4xl font-display text-3xl font-bold tracking-tight text-[#F5F8FF] sm:text-4xl lg:text-5xl xl:text-6xl">
           <SplitText text="Bisect the doubt. Find the truth." delay={0.18} />
         </h1>
 
@@ -72,41 +69,39 @@ export default function HeroSection({ onEnterTutor, onScrollStory }) {
           strict 3-turn Socratic guidance.
         </p>
 
-        {/* Dual CTAs */}
-        <div className="hero-fade-up mt-9 flex flex-wrap items-center gap-4">
+        <div className="hero-fade-up mt-8 flex flex-wrap items-center gap-4">
           <Magnet>
             <button
               type="button"
               onClick={onEnterTutor}
-              className="group flex items-center gap-2.5 rounded-xl bg-[#00F0FF] px-6 py-3.5 text-sm font-bold text-[#080B10] transition hover:brightness-110 cyan-glow"
+              className="group flex items-center gap-2.5 rounded-xl bg-[#00F0FF] px-6 py-3.5 text-sm font-bold text-[#080B10] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F5F8FF] cyan-glow"
             >
               <span>Enter Tutor Workspace</span>
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
             </button>
           </Magnet>
 
           <button
             type="button"
             onClick={onScrollStory}
-            className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#0E141F]/60 px-5 py-3.5 text-sm font-medium text-[#F5F8FF] backdrop-blur-md transition hover:border-[#FFB000]/60 hover:text-[#FFB000]"
+            className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#0E141F]/60 px-5 py-3.5 text-sm font-medium text-[#F5F8FF] backdrop-blur-md transition hover:border-[#FFB000]/60 hover:text-[#FFB000] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFB000]"
           >
             <span>Scroll the Bisection Story</span>
-            <ArrowDown className="h-4 w-4 text-[#FFB000]" />
+            <ArrowDown className="h-4 w-4 text-[#FFB000]" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Open-Canvas 9-Element Preview Array */}
-        <div className="mt-14">
+        <div className="mt-12">
           <div className="hero-fade-up mb-3 flex flex-wrap items-center gap-4 font-mono text-xs text-[#9AA8C4]">
             <span>PRACTICE ARRAY [0..8]</span>
-            <span className="text-[#00F0FF]">TARGET = 31</span>
+            <span className="text-[#00F0FF]">TARGET = {PRACTICE_TARGET}</span>
             <span className="text-[#FFB000]">MID = FLOOR((LOW + HIGH) / 2)</span>
           </div>
 
           <div className="grid max-w-3xl grid-cols-3 gap-2 sm:grid-cols-9 sm:gap-2.5">
-            {PREVIEW_ARRAY.map((val, idx) => {
+            {PRACTICE_ARRAY.map((val, idx) => {
               const isFirstMid = idx === 4;
-              const isTarget = val === 31;
+              const isTarget = val === PRACTICE_TARGET;
               return (
                 <div
                   key={idx}
@@ -139,3 +134,5 @@ export default function HeroSection({ onEnterTutor, onScrollStory }) {
     </section>
   );
 }
+
+export default memo(HeroSection);

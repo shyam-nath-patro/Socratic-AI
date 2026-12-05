@@ -30,6 +30,7 @@ export default function ConceptModal({ open, onClose }) {
           </div>
           <button
             type="button"
+            autoFocus
             onClick={onClose}
             className="rounded-lg p-1.5 text-[#9AA8C4] hover:bg-[#141C2B] hover:text-[#F5F8FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF]"
             aria-label="Close Concept Card modal"

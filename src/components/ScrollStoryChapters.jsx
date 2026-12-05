@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { gsap, ScrollTrigger, prefersReducedMotion } from '../utils/lenisGsap';
-
-const ARRAY = [3, 8, 12, 17, 23, 31, 38, 42, 56];
+import { PRACTICE_ARRAY } from '../utils/constants';
 
 const ITERATIONS = [
   {
@@ -173,7 +172,7 @@ export default function ScrollStoryChapters({ onEnterTutor }) {
 
         <div className="relative mt-10 rounded-2xl border border-white/10 bg-[#0E141F]/80 p-6">
           <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-9">
-            {ARRAY.map((val, idx) => (
+            {PRACTICE_ARRAY.map((val, idx) => (
               <div
                 key={idx}
                 className="ch1-index-node flex flex-col items-center rounded-xl border border-white/10 bg-[#141C2B] py-3"
@@ -226,7 +225,7 @@ export default function ScrollStoryChapters({ onEnterTutor }) {
           </div>
 
           <div className="mt-8 grid grid-cols-3 gap-2.5 sm:grid-cols-9">
-            {ARRAY.map((val, idx) => {
+            {PRACTICE_ARRAY.map((val, idx) => {
               const inWindow = idx >= currentIter.low && idx <= currentIter.high;
               const isMid = idx === currentIter.mid;
               const isDiscarded = !inWindow;
@@ -315,7 +314,7 @@ export default function ScrollStoryChapters({ onEnterTutor }) {
             className="flex items-center gap-2 rounded-xl bg-[#00F0FF] px-6 py-3.5 text-sm font-bold text-[#080B10] transition hover:brightness-110 cyan-glow"
           >
             <span>Ready? Prove Your Trace in Socratic AI</span>
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </section>

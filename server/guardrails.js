@@ -136,9 +136,13 @@ const PROMPT_LEAK_MARKERS = [
   /CONCEPT CARD \(SOLE SOURCE OF TRUTH\)/i,
   /STRICT PEDAGOGICAL & SECURITY RULES/i,
   /Acceptance Rubric:/i,
-  /systemInstruction/i
+  /systemInstruction/i,
+  /<learner_attempt>/i
 ];
 
+/**
+ * Prevents accidental prompt leakage, mastery percentage fabrication, or premature full-answer spoilers.
+ */
 export function guardTutorResponse(text, { allowFullSolution = false, fallbackText = '' } = {}) {
   if (!text || typeof text !== 'string') return fallbackText;
 

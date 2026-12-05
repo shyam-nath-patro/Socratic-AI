@@ -114,3 +114,14 @@ test('API 5. Fallback evaluator matches all 3 PDF Section G sample answers accur
   });
   assert.equal(s3.classification, 'incorrect');
 });
+
+test('API 6. Rate limiter protects /api/run/start with 429 on excessive bursts', async () => {
+  resetRateLimiter();
+  let lastStatus = 200;
+  for (let i = 0; i < 46; i++) {
+    const res = await fetch(`${baseUrl}/api/run/start`, { method: 'POST' });
+    lastStatus = res.status;
+  }
+  assert.equal(lastStatus, 429);
+  resetRateLimiter();
+});
