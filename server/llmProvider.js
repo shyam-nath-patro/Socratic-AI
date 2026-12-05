@@ -60,14 +60,12 @@ async function callGemini({ systemPrompt, messages }) {
   const configured = process.env.GEMINI_MODEL?.trim();
   const candidateModels = [
     ...new Set([
-      ...(configured ? [configured] : []),
-      'gemini-3.8-flash',
-      'gemini-3.6-flash',
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
-      'gemini-2.5-flash'
+      ...(configured ? [configured] : []),
+      'gemini-3.8-flash'
     ])
-  ];
+  ].slice(0, 2);
 
   const contents = messages.map((m) => ({
     role: m.role === 'tutor' ? 'model' : 'user',
@@ -79,7 +77,7 @@ async function callGemini({ systemPrompt, messages }) {
   for (const model of candidateModels) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8500);
+    const timeout = setTimeout(() => controller.abort(), 4500);
 
     try {
       const res = await fetch(url, {
@@ -92,8 +90,8 @@ async function callGemini({ systemPrompt, messages }) {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 550,
+            temperature: 0.2,
+            maxOutputTokens: 1500,
             responseMimeType: 'application/json'
           }
         }),
@@ -136,7 +134,7 @@ async function callOpenAICompatible({ systemPrompt, messages }) {
   ];
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8500);
+  const timeout = setTimeout(() => controller.abort(), 7000);
 
   try {
     const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -147,8 +145,8 @@ async function callOpenAICompatible({ systemPrompt, messages }) {
       },
       body: JSON.stringify({
         model,
-        temperature: 0.25,
-        max_tokens: 550,
+        temperature: 0.2,
+        max_tokens: 800,
         response_format: { type: 'json_object' },
         messages: formatted
       }),
