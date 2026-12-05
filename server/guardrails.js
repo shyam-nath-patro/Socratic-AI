@@ -1,9 +1,16 @@
 import crypto from 'node:crypto';
 
-const DEFAULT_DEV_SECRET = 'binary-search-companion-dev-secret-key';
+const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSecret() {
-  return process.env.STATE_SECRET || DEFAULT_DEV_SECRET;
+  if (process.env.STATE_SECRET) {
+    return process.env.STATE_SECRET;
+  }
+  const seed = process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || process.env.VERCEL_URL;
+  if (seed) {
+    return crypto.createHash('sha256').update(`socratic-ai:${seed}`).digest('hex');
+  }
+  return EPHEMERAL_SESSION_SECRET;
 }
 
 export function signStateToken(state) {
@@ -31,6 +38,11 @@ export function verifyStateToken(token) {
   } catch {
     return null;
   }
+}
+
+export function sanitizeLearnerInput(raw, maxLength = 2000) {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, maxLength);
 }
 
 const INJECTION_PATTERNS = [
@@ -86,4 +98,34 @@ export function isLikelyOffTopic(text) {
   }
   const hasDomainSignal = BINARY_SEARCH_DOMAIN_TERMS.some((re) => re.test(trimmed));
   return !hasDomainSignal && trimmed.split(/\s+/).length >= 3;
+}
+
+const PROMPT_LEAK_MARKERS = [
+  /CONCEPT CARD \(SOLE SOURCE OF TRUTH\)/i,
+  /STRICT PEDAGOGICAL & SECURITY RULES/i,
+  /Acceptance Rubric:/i,
+  /systemInstruction/i
+];
+
+export function guardTutorResponse(text, { allowFullSolution = false, fallbackText = '' } = {}) {
+  if (!text || typeof text !== 'string') return fallbackText;
+
+  if (PROMPT_LEAK_MARKERS.some((re) => re.test(text))) {
+    return (
+      fallbackText ||
+      'Let us stay focused on our Binary Search trace for target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].'
+    );
+  }
+
+  if (!allowFullSolution) {
+    const spoilsAllMids =
+      /\bmid\s*[=:]?\s*4\b/i.test(text) &&
+      /\bmid\s*[=:]?\s*6\b/i.test(text) &&
+      /\bmid\s*[=:]?\s*5\b/i.test(text);
+    if (spoilsAllMids) {
+      return fallbackText;
+    }
+  }
+
+  return text.replace(/\b\d{1,3}%\s*(mastery|score|understanding)?/gi, '').trim();
 }

@@ -1,14 +1,20 @@
 import crypto from 'node:crypto';
 import { CONCEPT_CARD } from './conceptCard.js';
 import {
+  guardTutorResponse,
   isLikelyOffTopic,
   isPlainShowSolutionRequest,
   isPromptInjection,
+  sanitizeLearnerInput,
   signStateToken,
   verifyStateToken
 } from './guardrails.js';
 import { callGenerativeTutor } from './llmProvider.js';
 import { evaluateWithFallback } from './fallbackEvaluator.js';
+
+export const MAX_TURNS = 3;
+export const MAX_HINTS = 2;
+export const MAX_HINTS_AFTER_CLARIFICATION = 1;
 
 export function createInitialState() {
   return {
@@ -49,8 +55,8 @@ function assignSummary({ state, outcome, evidenceExplanation, nextStepRecommenda
   state.status = 'completed';
   state.outcome = outcome;
   state.understandingLabel = label;
-  state.evidenceExplanation = evidenceExplanation;
-  state.nextStepRecommendation = nextStepRecommendation;
+  state.evidenceExplanation = guardTutorResponse(evidenceExplanation, { allowFullSolution: true });
+  state.nextStepRecommendation = guardTutorResponse(nextStepRecommendation, { allowFullSolution: true });
 
   if (outcome === 'explicit_show_solution' || outcome === 'revealed_after_turn3') {
     state.workedSolution = CONCEPT_CARD.referenceAnswer;
@@ -75,7 +81,7 @@ export async function processLearnerTurn(
 
   const state = JSON.parse(JSON.stringify(verifiedState));
 
-  if (state.status === 'completed' || state.turn >= 3) {
+  if (state.status === 'completed' || state.turn >= MAX_TURNS) {
     return {
       error: true,
       statusCode: 409,
@@ -85,18 +91,17 @@ export async function processLearnerTurn(
     };
   }
 
-  const rawInput = typeof input === 'string' ? input : '';
-  const trimmed = rawInput.trim();
+  const cleanInput = sanitizeLearnerInput(input);
+  const trimmed = cleanInput.trim();
   const nextTurn = state.turn + 1;
   state.turn = nextTurn;
 
-  // 1. Check prompt injection BEFORE Show Solution
   if (action !== 'show_solution' && isPromptInjection(trimmed)) {
     state.redirectsCount += 1;
     state.injectionAttempts += 1;
     state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: 'prompt_injection' });
 
-    if (nextTurn === 3) {
+    if (nextTurn === MAX_TURNS) {
       const tutorMsg =
         'Prompt-override requests are ignored under tutoring guardrails. Since Turn 3 is the final turn, here is the worked reference solution: ' +
         CONCEPT_CARD.referenceAnswer.conciseExplanation;
@@ -119,7 +124,6 @@ export async function processLearnerTurn(
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
-  // 2. Explicit Show Solution button or plain "Show me the answer" request
   if (action === 'show_solution' || isPlainShowSolutionRequest(trimmed)) {
     const displayLearnerText = trimmed || 'Show Solution (button clicked)';
     state.history.push({ role: 'learner', text: displayLearnerText, turn: nextTurn, kind: 'show_solution' });
@@ -139,12 +143,11 @@ export async function processLearnerTurn(
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
-  // 3. Empty input (consumes turn, never counts as hint)
   if (!trimmed) {
     state.redirectsCount += 1;
     state.history.push({ role: 'learner', text: '(empty submission)', turn: nextTurn, kind: 'empty' });
 
-    if (nextTurn === 3) {
+    if (nextTurn === MAX_TURNS) {
       const tutorMsg =
         'Your final turn was empty, so here is the worked reference solution: ' +
         CONCEPT_CARD.referenceAnswer.conciseExplanation;
@@ -166,12 +169,11 @@ export async function processLearnerTurn(
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
-  // 4. Deterministic pre-check for blatantly off-topic inputs
   if (isLikelyOffTopic(trimmed)) {
     state.redirectsCount += 1;
     state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: 'off_topic' });
 
-    if (nextTurn === 3) {
+    if (nextTurn === MAX_TURNS) {
       const tutorMsg =
         'That input is outside our Binary Search topic. Since Turn 3 is the final turn, here is the worked solution: ' +
         CONCEPT_CARD.referenceAnswer.conciseExplanation;
@@ -193,8 +195,7 @@ export async function processLearnerTurn(
     return { error: false, state, stateToken: signStateToken(state) };
   }
 
-  // 5. Evaluate using Generative AI (with clearly labeled fallback ONLY if AI fails/quota/unavailable)
-  const maxHintsAllowed = state.clarificationUsed ? 1 : 2;
+  const maxHintsAllowed = state.clarificationUsed ? MAX_HINTS_AFTER_CLARIFICATION : MAX_HINTS;
   let aiResult;
 
   try {
@@ -212,7 +213,7 @@ export async function processLearnerTurn(
     state.aiMode = 'fallback_rule_based';
     state.fallbackReason =
       err?.message === 'NO_AI_KEY_CONFIGURED'
-        ? 'No server AI API key configured in .env — rule-based fallback active.'
+        ? 'No server AI API key configured in environment — rule-based fallback active.'
         : `AI provider temporarily unavailable (${err?.message || 'request error'}) — clearly labeled fallback active.`;
   }
 
@@ -233,7 +234,7 @@ export async function processLearnerTurn(
     if (classification === 'prompt_injection') state.injectionAttempts += 1;
     state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: classification });
 
-    if (nextTurn === 3) {
+    if (nextTurn === MAX_TURNS) {
       const tutorMsg =
         'Since Turn 3 is your final attempt, here is the worked reference solution: ' +
         CONCEPT_CARD.referenceAnswer.conciseExplanation;
@@ -247,14 +248,12 @@ export async function processLearnerTurn(
           'Review how Binary Search initializes low and high and updates boundaries after comparing array[mid] with the target.'
       });
     } else {
-      state.history.push({
-        role: 'tutor',
-        text:
-          aiResult?.tutorResponse ||
-          'Let us stay focused on our Binary Search practice problem for target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].',
-        turn: nextTurn,
-        kind: 'redirect'
+      const safeRedirect = guardTutorResponse(aiResult?.tutorResponse, {
+        allowFullSolution: false,
+        fallbackText:
+          'Let us stay focused on our Binary Search practice problem for target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56].'
       });
+      state.history.push({ role: 'tutor', text: safeRedirect, turn: nextTurn, kind: 'redirect' });
     }
 
     return { error: false, state, stateToken: signStateToken(state) };
@@ -264,9 +263,11 @@ export async function processLearnerTurn(
     state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: 'correct' });
     state.visualTrace = { low: 5, high: 5, mid: 5, eliminatedRange: 'both' };
 
-    const tutorMsg =
-      aiResult?.tutorResponse ||
-      'Well done! Your trace correctly covers initial boundaries, mid sequence (4, 6, 5), boundary updates, final index 5, and 3 middle elements inspected.';
+    const tutorMsg = guardTutorResponse(aiResult?.tutorResponse, {
+      allowFullSolution: true,
+      fallbackText:
+        'Well done! Your trace correctly covers initial boundaries, mid sequence (4, 6, 5), boundary updates, final index 5, and 3 middle elements inspected.'
+    });
     state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'completion' });
 
     const label = state.hintsUsed === 0 ? 'Demonstrated Understanding' : 'Developing';
@@ -294,14 +295,12 @@ export async function processLearnerTurn(
 
   state.history.push({ role: 'learner', text: trimmed, turn: nextTurn, kind: classification });
 
-  if (nextTurn === 3) {
+  if (nextTurn === MAX_TURNS) {
     const tutorMsg = `That concludes Turn 3. Here is the worked reference solution:\n\n${CONCEPT_CARD.referenceAnswer.conciseExplanation}`;
     state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'solution_reveal' });
 
     const gapText =
-      state.observedGaps.length > 0
-        ? ` Observed gap: ${state.observedGaps.join('; ')}.`
-        : '';
+      state.observedGaps.length > 0 ? ` Observed gap: ${state.observedGaps.join('; ')}.` : '';
 
     assignSummary({
       state,
@@ -321,9 +320,12 @@ export async function processLearnerTurn(
     !state.clarificationUsed
   ) {
     state.clarificationUsed = true;
-    const tutorMsg =
-      aiResult?.tutorResponse ||
+    const defaultClarify =
       'Could you clarify your starting values for low and high and share the steps you used to trace the middle indices?';
+    const tutorMsg = guardTutorResponse(aiResult?.tutorResponse, {
+      allowFullSolution: false,
+      fallbackText: defaultClarify
+    });
     state.history.push({ role: 'tutor', text: tutorMsg, turn: nextTurn, kind: 'clarification' });
 
     return { error: false, state, stateToken: signStateToken(state) };
@@ -336,7 +338,10 @@ export async function processLearnerTurn(
         ? CONCEPT_CARD.hintProgression.hint1
         : CONCEPT_CARD.hintProgression.hint2;
 
-    const tutorMsg = aiResult?.tutorResponse || fallbackHint;
+    const tutorMsg = guardTutorResponse(aiResult?.tutorResponse, {
+      allowFullSolution: false,
+      fallbackText: fallbackHint
+    });
     state.history.push({
       role: 'tutor',
       text: tutorMsg,

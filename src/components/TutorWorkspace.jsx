@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   Sparkles
 } from 'lucide-react';
-import { gsap } from '../utils/lenisGsap';
+import { gsap, prefersReducedMotion } from '../utils/lenisGsap';
 import ArrayPointerVisualizer from './ArrayPointerVisualizer';
 
 const TEST_CHIPS = [
@@ -67,6 +67,7 @@ export default function TutorWorkspace({
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
+    if (prefersReducedMotion()) return;
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '.tutor-cascade',
@@ -79,12 +80,14 @@ export default function TutorWorkspace({
 
   useEffect(() => {
     if (runState?.history?.length > 0) {
-      const nodes = document.querySelectorAll('.chat-bubble-node');
-      const last = nodes[nodes.length - 1];
-      if (last) {
-        gsap.fromTo(last, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' });
+      if (!prefersReducedMotion()) {
+        const nodes = document.querySelectorAll('.chat-bubble-node');
+        const last = nodes[nodes.length - 1];
+        if (last) {
+          gsap.fromTo(last, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' });
+        }
       }
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' });
     }
   }, [runState?.history?.length]);
 
@@ -103,6 +106,7 @@ export default function TutorWorkspace({
     <section
       ref={workspaceRef}
       id="tutor-workspace"
+      aria-labelledby="tutor-heading"
       className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
     >
       <div className="tutor-cascade rounded-2xl border border-[#00F0FF]/35 bg-[#0E141F] p-5 sm:p-6 cyan-glow">
@@ -111,7 +115,7 @@ export default function TutorWorkspace({
             <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#00F0FF]">
               Practice Problem • Always Visible
             </span>
-            <h2 className="mt-1 font-display text-xl font-bold text-[#F5F8FF] sm:text-2xl">
+            <h2 id="tutor-heading" className="mt-1 font-display text-xl font-bold text-[#F5F8FF] sm:text-2xl">
               Explain how Binary Search locates Target <span className="font-mono text-[#FFB000]">31</span>
             </h2>
             <p className="mt-2 font-mono text-sm text-[#F5F8FF]">
@@ -122,7 +126,7 @@ export default function TutorWorkspace({
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2 font-mono text-xs">
+          <div className="flex flex-wrap gap-2 font-mono text-xs" aria-label="Run progress counters">
             <div className="rounded-lg border border-white/10 bg-[#141C2B] px-3 py-1.5">
               Turn: <span className="font-bold text-[#00F0FF]">{runState?.turn ?? 0}/3</span>
             </div>
@@ -148,8 +152,11 @@ export default function TutorWorkspace({
       </div>
 
       {isFallback && (
-        <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#FFB000]/50 bg-[#FFB000]/10 p-4 text-xs text-[#FFB000]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div
+          role="status"
+          className="mt-4 flex items-start gap-3 rounded-xl border border-[#FFB000]/50 bg-[#FFB000]/10 p-4 text-xs text-[#FFB000]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
             <span className="font-bold uppercase tracking-wider">
               AI Provider Fallback Active:
@@ -179,7 +186,7 @@ export default function TutorWorkspace({
               type="button"
               disabled={isCompleted || loading}
               onClick={() => setInput(chip.text)}
-              className="rounded-lg border border-white/10 bg-[#141C2B] px-2.5 py-1 text-xs text-[#9AA8C4] transition hover:border-[#00F0FF]/50 hover:text-[#F5F8FF] disabled:opacity-40"
+              className="rounded-lg border border-white/10 bg-[#141C2B] px-2.5 py-1 text-xs text-[#9AA8C4] transition hover:border-[#00F0FF]/50 hover:text-[#F5F8FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] disabled:opacity-40"
             >
               {chip.label}
             </button>
@@ -188,11 +195,16 @@ export default function TutorWorkspace({
       </div>
 
       <div className="tutor-cascade mt-5 rounded-2xl border border-white/10 bg-[#0E141F] p-4 sm:p-6">
-        <div className="max-h-[420px] space-y-4 overflow-y-auto pr-1">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-label="Tutoring conversation history"
+          className="max-h-[420px] space-y-4 overflow-y-auto pr-1"
+        >
           {(!runState?.history || runState.history.length === 0) && (
             <div className="rounded-xl border border-dashed border-white/15 bg-[#080B10]/60 p-5 text-sm text-[#9AA8C4]">
               <div className="flex items-center gap-2 font-semibold text-[#00F0FF]">
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>Turn 1 Ready — Share Your Trace</span>
               </div>
               <p className="mt-2 leading-relaxed">
@@ -241,15 +253,24 @@ export default function TutorWorkspace({
         </div>
 
         {errorMsg && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#FFB000]/50 bg-[#FFB000]/10 px-3 py-2 text-xs text-[#FFB000]">
-            <ShieldAlert className="h-4 w-4 shrink-0" />
+          <div
+            role="alert"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-[#FFB000]/50 bg-[#FFB000]/10 px-3 py-2 text-xs text-[#FFB000]"
+          >
+            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-3">
+          <label htmlFor="learner-response" className="sr-only">
+            Your Binary Search explanation
+          </label>
           <textarea
+            id="learner-response"
+            name="learnerResponse"
             rows={3}
+            maxLength={2000}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={isCompleted || loading}
@@ -258,37 +279,40 @@ export default function TutorWorkspace({
                 ? 'Run complete — click Start New Run to test another scenario.'
                 : 'Type your Binary Search trace (initial low & high, mid indices, boundary updates, final index, inspected count)...'
             }
-            className="w-full rounded-xl border border-white/15 bg-[#080B10] p-3.5 text-sm text-[#F5F8FF] placeholder-[#9AA8C4]/60 focus:border-[#00F0FF] focus:outline-none disabled:opacity-50"
+            className="w-full rounded-xl border border-white/15 bg-[#080B10] p-3.5 text-sm text-[#F5F8FF] placeholder-[#9AA8C4]/60 focus:border-[#00F0FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00F0FF]/50 disabled:opacity-50"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="submit"
+                aria-label="Submit learner response"
                 disabled={isCompleted || loading}
-                className="flex items-center gap-2 rounded-xl bg-[#00F0FF] px-5 py-2.5 text-sm font-bold text-[#080B10] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex items-center gap-2 rounded-xl bg-[#00F0FF] px-5 py-2.5 text-sm font-bold text-[#080B10] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F5F8FF] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-4 w-4" aria-hidden="true" />
                 <span>{loading ? 'Evaluating...' : `Submit Turn ${(runState?.turn ?? 0) + 1}`}</span>
               </button>
 
               <button
                 type="button"
+                aria-label="Show Solution"
                 disabled={isCompleted || loading}
                 onClick={onShowSolution}
-                className="flex items-center gap-2 rounded-xl border border-[#FFB000]/50 bg-[#FFB000]/10 px-4 py-2.5 text-sm font-semibold text-[#FFB000] transition hover:bg-[#FFB000]/20 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex items-center gap-2 rounded-xl border border-[#FFB000]/50 bg-[#FFB000]/10 px-4 py-2.5 text-sm font-semibold text-[#FFB000] transition hover:bg-[#FFB000]/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFB000] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Eye className="h-4 w-4" />
+                <Eye className="h-4 w-4" aria-hidden="true" />
                 <span>Show Solution</span>
               </button>
             </div>
 
             <button
               type="button"
+              aria-label="Start New Run"
               onClick={onStartNewRun}
-              className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#141C2B] px-4 py-2.5 text-xs font-semibold text-[#F5F8FF] transition hover:border-[#00F0FF]/50"
+              className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#141C2B] px-4 py-2.5 text-xs font-semibold text-[#F5F8FF] transition hover:border-[#00F0FF]/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF]"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-[#00F0FF]" />
+              <RotateCcw className="h-3.5 w-3.5 text-[#00F0FF]" aria-hidden="true" />
               <span>Start New Run</span>
             </button>
           </div>
@@ -296,11 +320,15 @@ export default function TutorWorkspace({
       </div>
 
       {runState?.status === 'completed' && (
-        <div className="mt-6 rounded-2xl border border-[#00F0FF]/40 bg-[#0E141F] p-6 cyan-glow">
+        <section
+          aria-live="polite"
+          aria-labelledby="summary-heading"
+          className="mt-6 rounded-2xl border border-[#00F0FF]/40 bg-[#0E141F] p-6 cyan-glow"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <Award className="h-6 w-6 text-[#00F0FF]" />
-              <h3 className="font-display text-xl font-bold text-[#F5F8FF]">
+              <Award className="h-6 w-6 text-[#00F0FF]" aria-hidden="true" />
+              <h3 id="summary-heading" className="font-display text-xl font-bold text-[#F5F8FF]">
                 Understanding Summary
               </h3>
             </div>
@@ -316,7 +344,7 @@ export default function TutorWorkspace({
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-white/10 bg-[#080B10]/80 p-4">
               <div className="flex items-center gap-2 font-mono text-xs uppercase text-[#00F0FF]">
-                <CheckCircle2 className="h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>Evidence-Based Assessment</span>
               </div>
               <p className="mt-2 text-sm leading-relaxed text-[#F5F8FF]">
@@ -326,7 +354,7 @@ export default function TutorWorkspace({
 
             <div className="rounded-xl border border-white/10 bg-[#080B10]/80 p-4">
               <div className="flex items-center gap-2 font-mono text-xs uppercase text-[#FFB000]">
-                <HelpCircle className="h-4 w-4" />
+                <HelpCircle className="h-4 w-4" aria-hidden="true" />
                 <span>Personalised Next Step</span>
               </div>
               <p className="mt-2 text-sm leading-relaxed text-[#F5F8FF]">
@@ -344,12 +372,12 @@ export default function TutorWorkspace({
                 <table className="w-full text-left font-mono text-xs">
                   <thead>
                     <tr className="border-b border-white/10 text-[#9AA8C4]">
-                      <th className="py-2 pr-4">Iter</th>
-                      <th className="py-2 pr-4">Low</th>
-                      <th className="py-2 pr-4">High</th>
-                      <th className="py-2 pr-4">Mid</th>
-                      <th className="py-2 pr-4">Array[Mid]</th>
-                      <th className="py-2">Decision</th>
+                      <th scope="col" className="py-2 pr-4">Iter</th>
+                      <th scope="col" className="py-2 pr-4">Low</th>
+                      <th scope="col" className="py-2 pr-4">High</th>
+                      <th scope="col" className="py-2 pr-4">Mid</th>
+                      <th scope="col" className="py-2 pr-4">Array[Mid]</th>
+                      <th scope="col" className="py-2">Decision</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -375,11 +403,11 @@ export default function TutorWorkspace({
               onClick={onStartNewRun}
               className="flex items-center gap-2 rounded-xl bg-[#00F0FF] px-5 py-2.5 text-sm font-bold text-[#080B10] transition hover:brightness-110"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>Start New Run</span>
             </button>
           </div>
-        </div>
+        </section>
       )}
     </section>
   );

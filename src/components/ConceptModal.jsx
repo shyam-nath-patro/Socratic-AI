@@ -1,24 +1,38 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BookOpen, X } from 'lucide-react';
 
 export default function ConceptModal({ open, onClose }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="concept-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+    >
       <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#00F0FF]/35 bg-[#0E141F] p-6">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-2 text-[#00F0FF]">
-            <BookOpen className="h-5 w-5" />
-            <h3 className="font-display text-lg font-bold text-[#F5F8FF]">
+            <BookOpen className="h-5 w-5" aria-hidden="true" />
+            <h3 id="concept-modal-title" className="font-display text-lg font-bold text-[#F5F8FF]">
               Concept Card — Binary Search
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#9AA8C4] hover:bg-[#141C2B] hover:text-[#F5F8FF]"
-            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-[#9AA8C4] hover:bg-[#141C2B] hover:text-[#F5F8FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF]"
+            aria-label="Close Concept Card modal"
           >
             <X className="h-5 w-5" />
           </button>

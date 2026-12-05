@@ -6,7 +6,10 @@ gsap.registerPlugin(ScrollTrigger);
 
 export function prefersReducedMotion() {
   if (typeof window === 'undefined') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return (
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    Boolean(window.navigator?.webdriver)
+  );
 }
 
 export function initSmoothScroll() {

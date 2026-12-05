@@ -1,7 +1,16 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 
 export default function JudgeDrawer({ open, onClose, runState }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
   const maxHints = runState?.clarificationUsed ? 1 : 2;
 
@@ -19,20 +28,25 @@ export default function JudgeDrawer({ open, onClose, runState }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="judge-drawer-title"
+      className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm"
+    >
       <div className="h-full w-full max-w-md overflow-y-auto border-l border-[#00F0FF]/30 bg-[#0E141F] p-6">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-2 text-[#00F0FF]">
-            <ShieldCheck className="h-5 w-5" />
-            <h3 className="font-display text-lg font-bold text-[#F5F8FF]">
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <h3 id="judge-drawer-title" className="font-display text-lg font-bold text-[#F5F8FF]">
               Judge Guardrail Inspector
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#9AA8C4] hover:bg-[#141C2B] hover:text-[#F5F8FF]"
-            aria-label="Close drawer"
+            className="rounded-lg p-1.5 text-[#9AA8C4] hover:bg-[#141C2B] hover:text-[#F5F8FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF]"
+            aria-label="Close Judge Guardrail Inspector"
           >
             <X className="h-5 w-5" />
           </button>

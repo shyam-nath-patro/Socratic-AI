@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { prefersReducedMotion } from '../utils/lenisGsap';
 
 if (typeof window !== 'undefined') {
   window.THREE = THREE;
@@ -10,6 +11,11 @@ export default function VantaBackdrop() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    if (prefersReducedMotion()) {
+      setReady(true);
+      return;
+    }
+
     let vantaInstance = null;
     let cancelled = false;
 

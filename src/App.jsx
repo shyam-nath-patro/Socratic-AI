@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { initSmoothScroll, ScrollTrigger } from './utils/lenisGsap';
 import Navbar from './components/Navbar';
 import HeroSection from './components/HeroSection';
@@ -13,6 +13,7 @@ export default function App() {
   const [activeSection, setActiveSection] = useState('home');
   const [runState, setRunState] = useState(null);
   const [stateToken, setStateToken] = useState(null);
+  const stateTokenRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [judgeOpen, setJudgeOpen] = useState(false);
@@ -27,8 +28,11 @@ export default function App() {
       const data = await res.json();
       setRunState(data.state);
       setStateToken(data.stateToken);
+      stateTokenRef.current = data.stateToken;
+      return data.stateToken;
     } catch {
       setErrorMsg('Unable to reach tutoring backend. Ensure the server is running.');
+      return null;
     } finally {
       setLoading(false);
     }
@@ -54,7 +58,7 @@ export default function App() {
     if (lenisHandle?.lenis) {
       lenisHandle.lenis.scrollTo(el, { offset: -72 });
     } else {
-      el.scrollIntoView({ behavior: 'smooth' });
+      el.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
   };
 
@@ -66,18 +70,23 @@ export default function App() {
       lab: 'student-lab',
       sandbox: 'code-sandbox'
     };
-    setTimeout(() => scrollToId(map[section]), 50);
+    setTimeout(() => scrollToId(map[section]), 40);
   };
 
   const submitTurn = async (inputText, action = 'submit') => {
-    if (!stateToken) return;
     setLoading(true);
     setErrorMsg(null);
     try {
+      let token = stateTokenRef.current || stateToken;
+      if (!token) {
+        token = await startNewRun();
+      }
+      if (!token) return;
+
       const res = await fetch('/api/run/turn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stateToken, input: inputText, action })
+        body: JSON.stringify({ stateToken: token, input: inputText, action })
       });
       const data = await res.json();
       if (!res.ok) {
@@ -85,11 +94,13 @@ export default function App() {
         if (data.state && data.stateToken) {
           setRunState(data.state);
           setStateToken(data.stateToken);
+          stateTokenRef.current = data.stateToken;
         }
         return;
       }
       setRunState(data.state);
       setStateToken(data.stateToken);
+      stateTokenRef.current = data.stateToken;
     } catch {
       setErrorMsg('Network error submitting your turn.');
     } finally {
@@ -117,8 +128,7 @@ export default function App() {
           onScrollStory={() => scrollToId('bisection-story')}
         />
 
-        <ScrollStoryChapters onEnterTutor={() => handleNavigate('tutor')} />
-
+        {/* Tutor Workspace placed immediately after Hero so AI agents & learners reach it with zero scroll traps */}
         <div className="border-t border-white/10 bg-[#080B10]">
           <TutorWorkspace
             runState={runState}
@@ -128,6 +138,10 @@ export default function App() {
             onShowSolution={() => submitTurn('Show me the answer', 'show_solution')}
             onStartNewRun={startNewRun}
           />
+        </div>
+
+        <div className="border-t border-white/10 bg-[#080B10]">
+          <ScrollStoryChapters onEnterTutor={() => handleNavigate('tutor')} />
         </div>
 
         <div className="border-t border-white/10 bg-[#080B10]">

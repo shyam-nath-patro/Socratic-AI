@@ -12,8 +12,18 @@ const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, '..', 'dist');
 
 const app = express();
+app.disable('x-powered-by');
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
 app.use(cors());
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({ limit: '16kb' }));
 
 app.get('/api/health', (_req, res) => {
   const aiConfigured = Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
@@ -21,7 +31,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     aiConfigured,
     provider: process.env.GEMINI_API_KEY
-      ? `Gemini (${process.env.GEMINI_MODEL || 'gemini-2.5-flash'})`
+      ? `Gemini (${process.env.GEMINI_MODEL || 'gemini-3.8-flash'})`
       : process.env.OPENAI_API_KEY
         ? `OpenAI-Compatible (${process.env.OPENAI_MODEL || 'gpt-4o-mini'})`
         : 'Fallback-Only (No API Key Configured)'
@@ -39,8 +49,18 @@ app.post('/api/run/start', (_req, res) => {
 
 app.post('/api/run/turn', async (req, res) => {
   try {
-    const { stateToken, input, action } = req.body || {};
-    const result = await processLearnerTurn({ stateToken, input, action });
+    if (!req.body || typeof req.body !== 'object') {
+      return res.status(400).json({ error: 'Invalid JSON request body.' });
+    }
+    const { stateToken, input, action } = req.body;
+    const safeAction = action === 'show_solution' ? 'show_solution' : 'submit';
+
+    const result = await processLearnerTurn({
+      stateToken,
+      input: typeof input === 'string' ? input : '',
+      action: safeAction
+    });
+
     if (result.error) {
       return res.status(result.statusCode || 400).json({
         error: result.message,
@@ -49,7 +69,7 @@ app.post('/api/run/turn', async (req, res) => {
       });
     }
     return res.json({ state: result.state, stateToken: result.stateToken });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ error: 'Unexpected tutoring engine error.' });
   }
 });

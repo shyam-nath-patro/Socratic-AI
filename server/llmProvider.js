@@ -93,6 +93,7 @@ async function callGemini({ systemPrompt, messages }) {
           contents,
           generationConfig: {
             temperature: 0.25,
+            maxOutputTokens: 550,
             responseMimeType: 'application/json'
           }
         }),
@@ -147,6 +148,7 @@ async function callOpenAICompatible({ systemPrompt, messages }) {
       body: JSON.stringify({
         model,
         temperature: 0.25,
+        max_tokens: 550,
         response_format: { type: 'json_object' },
         messages: formatted
       }),
