@@ -37,11 +37,12 @@ async function callGemini({ systemPrompt, messages }) {
   const candidateModels = [
     ...new Set([
       'gemini-2.5-flash-lite',
-      'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
       ...(configured ? [configured] : [])
     ])
-  ].slice(0, 2);
+  ];
 
   const contents = messages.map((m) => ({
     role: m.role === 'tutor' ? 'model' : 'user',
@@ -53,11 +54,15 @@ async function callGemini({ systemPrompt, messages }) {
   }));
 
   let lastErr;
+  const deadline = Date.now() + 7800;
 
   for (const model of candidateModels) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1200) break;
+
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4200);
+    const timeout = setTimeout(() => controller.abort(), Math.min(3200, remaining));
 
     try {
       const res = await fetch(url, {
